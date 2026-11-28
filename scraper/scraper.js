@@ -1,16 +1,52 @@
 
 import https from "https";
 import http from "http";
+import dns from "dns";
+import net from "net";
 import { toUrl, dedupe } from "./utils.js";
 import fingerprints from "./signatures.js";
 
 const DEFAULT_TIMEOUT_MS = 8000;
 const MAX_BODY_BYTES = 3 * 1024 * 1024; // enough for detection, protects memory from huge/endless responses
 
+// loopback, private, link-local (cloud metadata), CGNAT, multicast and reserved ranges
+const privateRanges = new net.BlockList();
+for (const [address, prefix] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
+  ["172.16.0.0", 12], ["192.168.0.0", 16], ["224.0.0.0", 4], ["240.0.0.0", 4],
+]) privateRanges.addSubnet(address, prefix, "ipv4");
+// IPv4-mapped IPv6 (::ffff:127.0.0.1) needs no rule: BlockList matches it against the IPv4 ranges
+for (const [address, prefix] of [["::", 127], ["fc00::", 7], ["fe80::", 10]]) {
+  privateRanges.addSubnet(address, prefix, "ipv6");
+}
+
+export function isPrivateAddress(address) {
+  return privateRanges.check(address, net.isIPv6(address) ? "ipv6" : "ipv4");
+}
+
+// checked at DNS resolution time so redirects and domains pointing at internal IPs are covered too
+function publicOnlyLookup(hostname, options, callback) {
+  dns.lookup(hostname, options, (err, address, family) => {
+    if (err) return callback(err);
+    const addresses = Array.isArray(address) ? address : [{ address }];
+    const blocked = addresses.find((a) => isPrivateAddress(a.address));
+    if (blocked) return callback(new Error(`Blocked private address ${blocked.address}`));
+    callback(null, address, family);
+  });
+}
+
 // fetch — `signal` aborts the request (and any redirects) when the time budget runs out
-function fetchUrl(url, signal, maxRedirects = 5) {
+function fetchUrl(url, signal, publicOnly, maxRedirects = 5) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith("https") ? https : http;
+    if (publicOnly) {
+      // IP literals skip DNS lookup, so they are checked here
+      const host = new URL(url).hostname.replace(/^\[|\]$/g, "");
+      if (net.isIP(host) && isPrivateAddress(host)) {
+        reject(new Error(`Blocked private address ${host}`));
+        return;
+      }
+    }
     const req = lib.get(
       url,
       {
@@ -21,12 +57,13 @@ function fetchUrl(url, signal, maxRedirects = 5) {
         },
         rejectUnauthorized: false, // some small sites use self-signed certs
         signal,
+        ...(publicOnly && { lookup: publicOnlyLookup }),
       },
       (res) => {
         // follow redirects (Location may be absolute, relative or protocol-relative)
         if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && maxRedirects > 0) {
           res.resume();
-          resolve(fetchUrl(new URL(res.headers.location, url).href, signal, maxRedirects - 1));
+          resolve(fetchUrl(new URL(res.headers.location, url).href, signal, publicOnly, maxRedirects - 1));
           return;
         }
         const chunks = [];
@@ -50,12 +87,12 @@ function fetchUrl(url, signal, maxRedirects = 5) {
 }
 
 // tries https first, falls back to http if that fails
-async function fetchWithFallback(domain, timeoutMs = DEFAULT_TIMEOUT_MS) {
+async function fetchWithFallback(domain, timeoutMs, publicOnly) {
   let lastErr;
   for (const protocol of ["https", "http"]) {
     const signal = AbortSignal.timeout(timeoutMs);
     try {
-      return await fetchUrl(toUrl(domain, protocol), signal);
+      return await fetchUrl(toUrl(domain, protocol), signal, publicOnly);
     } catch (err) {
       lastErr = signal.aborted ? new Error(`Timed out after ${timeoutMs}ms`) : err;
     }
@@ -185,11 +222,12 @@ function detect(buckets) {
 }
 
 // public API
+// options.publicOnly refuses private/internal addresses — required when untrusted users pick the domain
 export async function scrapeDomain(domain, options = {}) {
   const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : DEFAULT_TIMEOUT_MS;
   let response;
   try {
-    response = await fetchWithFallback(domain, timeoutMs);
+    response = await fetchWithFallback(domain, timeoutMs, Boolean(options.publicOnly));
   } catch (err) {
     return { error: err.message };
   }

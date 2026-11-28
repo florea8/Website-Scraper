@@ -5,6 +5,7 @@ import { normalizeDomain } from "./utils.js";
 const PORT = Number(process.env.PORT || 3001);
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "http://localhost:5173";
 const REQUEST_TIMEOUT_MS = Math.max(1000, Number(process.env.REQUEST_TIMEOUT_MS || 15000));
+const MAX_REQUEST_BYTES = 10 * 1024; // a {"domain": "..."} body is tiny; anything bigger is abuse
 
 function setCorsHeaders(res) {
   res.setHeader("Access-Control-Allow-Origin", ALLOWED_ORIGIN);
@@ -21,12 +22,21 @@ function sendJson(res, statusCode, payload) {
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
+    let size = 0;
 
     req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_REQUEST_BYTES) {
+        const error = new Error("Request body too large");
+        error.statusCode = 413;
+        reject(error);
+        return;
+      }
       chunks.push(chunk);
     });
 
     req.on("end", () => {
+      if (size > MAX_REQUEST_BYTES) return;
       try {
         const raw = Buffer.concat(chunks).toString("utf-8").trim();
         if (!raw) {
@@ -61,7 +71,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const startedAt = Date.now();
-      const result = await scrapeDomain(domain, { timeoutMs: REQUEST_TIMEOUT_MS });
+      const result = await scrapeDomain(domain, { timeoutMs: REQUEST_TIMEOUT_MS, publicOnly: true });
 
       sendJson(res, 200, {
         domain,
@@ -72,7 +82,7 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     } catch (error) {
-      sendJson(res, 400, { error: error.message || "Request failed" });
+      sendJson(res, error.statusCode || 400, { error: error.message || "Request failed" });
       return;
     }
   }

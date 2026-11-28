@@ -92,6 +92,8 @@ npm run start:api
 # → http://localhost:3001
 ```
 
+The API refuses domains that resolve to private or internal addresses (localhost, `10.x`, `192.168.x`, cloud metadata `169.254.169.254`, …), so it can't be used to probe the network it runs on. The CLI has no such restriction.
+
 **POST /scan**
 
 ```bash
@@ -137,3 +139,9 @@ broken-domain.xyz,0,,Timed out after 15000ms
 
 ---
 
+## Tests
+
+```bash
+cd scraper
+npm test
+```
