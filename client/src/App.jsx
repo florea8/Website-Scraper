@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { normalizeDomain, CSV_HEADER, toCsvRow } from "../../scraper/utils.js";
 import "./App.css";
 
 const API_BASE = import.meta.env.VITE_SCRAPER_API_URL || "http://localhost:3001";
@@ -9,14 +10,7 @@ function parseDomains(text) {
     ...new Set(
       text
         .split(/\r?\n/)
-        .map((line) =>
-          line
-            .trim()
-            .split(/[\s,;]/)[0]
-            .replace(/^https?:\/\//i, "")
-            .replace(/\/$/, "")
-            .trim()
-        )
+        .map(normalizeDomain)
         .filter(Boolean)
     ),
   ];
@@ -55,15 +49,8 @@ async function scanWithConcurrency(domains, concurrency, onResult) {
   );
 }
 
-// same columns as the CLI's results.csv
 function downloadCsv(results) {
-  const cell = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const rows = results.map((r) =>
-    [r.domain, String(r.technologies.length), r.technologies.map((t) => t.name).join("|"), r.error || ""]
-      .map(cell)
-      .join(",")
-  );
-  const csv = ["domain,technologies_count,technologies,error", ...rows].join("\n");
+  const csv = [CSV_HEADER, ...results.map(toCsvRow)].join("\n");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   link.download = "results.csv";

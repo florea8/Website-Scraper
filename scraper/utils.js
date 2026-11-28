@@ -1,4 +1,4 @@
-// utils.js — a handful of small helpers used throughout the scraper
+// utils.js — small helpers shared by the scraper and the client (runs in the browser too, so no Node imports)
 
 // "https://example.com/, extra" → "example.com": drops protocol, trailing slash and anything after a separator
 export function normalizeDomain(value) {
@@ -22,3 +22,14 @@ export function dedupe(techs) {
   });
 }
 
+export const CSV_HEADER = "domain,technologies_count,technologies,error";
+
+function toCsvCell(value) {
+  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+export function toCsvRow({ domain, technologies, error }) {
+  return [domain, String(technologies.length), technologies.map((t) => t.name).join("|"), error || ""]
+    .map(toCsvCell)
+    .join(",");
+}

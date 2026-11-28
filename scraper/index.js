@@ -3,7 +3,7 @@ import { createWriteStream } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { scrapeDomain } from "./scraper.js";
-import { normalizeDomain } from "./utils.js";
+import { normalizeDomain, CSV_HEADER, toCsvRow } from "./utils.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,33 +56,6 @@ async function loadDomains(filePath) {
 		.filter(Boolean);
 
 	return [...new Set(lines)];
-}
-
-function toCsvCell(value) {
-	if (value === null || value === undefined) return "";
-	const stringValue = String(value);
-	if (/[",\n]/.test(stringValue)) {
-		return `"${stringValue.replace(/"/g, '""')}"`;
-	}
-	return stringValue;
-}
-
-function formatTechnologies(technologies) {
-	if (!Array.isArray(technologies) || technologies.length === 0) return "";
-	return technologies.map((t) => t.name).join("|");
-}
-
-const CSV_HEADER = ["domain", "technologies_count", "technologies", "error"].join(",");
-
-function toCsvRow(result) {
-	return [
-		result.domain,
-		result.technologies.length,
-		formatTechnologies(result.technologies),
-		result.error || "",
-	]
-		.map(toCsvCell)
-		.join(",");
 }
 
 function printSummary(results, elapsedMs) {
