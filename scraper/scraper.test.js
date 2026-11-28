@@ -8,6 +8,12 @@ let port;
 
 before(async () => {
   server = http.createServer((req, res) => {
+    if (req.url === "/blocked") {
+      // bot-protection style error page: real server headers, unrelated HTML
+      res.writeHead(403, { "Content-Type": "text/html", Server: "nginx", "Set-Cookie": "laravel_session=abc; Path=/" });
+      res.end('<html><script src="/wp-content/challenge.js"></script></html>');
+      return;
+    }
     res.writeHead(200, { "Content-Type": "text/html", Server: "nginx" });
     res.end("<html><body>local</body></html>");
   });
@@ -40,4 +46,11 @@ test("private addresses are allowed without publicOnly (CLI use)", async () => {
   const result = await scrapeDomain(`127.0.0.1:${port}`);
   assert.equal(result.error, undefined);
   assert.ok(result.technologies.some((t) => t.name === "Nginx"));
+});
+
+test("error pages report the HTTP status plus header and cookie detections only", async () => {
+  const result = await scrapeDomain(`127.0.0.1:${port}/blocked`);
+  assert.equal(result.error, "HTTP 403");
+  const names = result.technologies.map((t) => t.name);
+  assert.deepEqual(names.sort(), ["Laravel", "Nginx"]);
 });

@@ -159,9 +159,12 @@ function getSnippet(text, pattern) {
   return truncate(text.slice(start, end).replace(/\s+/g, " ").trim(), 120);
 }
 
-function detect(buckets) {
+// rules that only look at the response itself, not the page — still valid for error pages
+const responseFingerprints = fingerprints.filter((fp) => fp.location === "header" || fp.location === "cookies");
+
+function detect(buckets, rules) {
   const results = [];
-  for (const fp of fingerprints) {
+  for (const fp of rules) {
     let matched = false;
     let proof = "";
     switch (fp.location) {
@@ -232,8 +235,12 @@ export async function scrapeDomain(domain, options = {}) {
     return { error: err.message };
   }
   const { statusCode, headers, body: html } = response;
-  // error pages (404, 403 challenge, 500...) and redirect loops are not the real site
-  if (statusCode >= 300) return { error: `HTTP ${statusCode}` };
+  const cookies = extractCookies(headers);
+  // error pages (404, 403 challenge, 500...) and redirect loops are not the real site,
+  // so their HTML is ignored — but headers and cookies still come from the site's server
+  if (statusCode >= 300) {
+    return { technologies: dedupe(detect({ headers, cookies }, responseFingerprints)), error: `HTTP ${statusCode}` };
+  }
   const buckets = {
     html,
     meta: extractMeta(html),
@@ -241,8 +248,7 @@ export async function scrapeDomain(domain, options = {}) {
     inlineJs: extractInlineJs(html),
     cssClasses: extractCssClasses(html),
     headers,
-    cookies: extractCookies(headers),
+    cookies,
   };
-  return { technologies: dedupe(detect(buckets)) };
-
+  return { technologies: dedupe(detect(buckets, fingerprints)) };
 }

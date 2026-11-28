@@ -135,7 +135,10 @@ Upload a `.csv` or `.txt` file with one domain per line. The UI scans all domain
 domain,technologies_count,technologies,error
 example.com,3,Nginx|Google Analytics|Bootstrap,
 broken-domain.xyz,0,,Timed out after 15000ms
+bot-protected.com,1,Cloudflare,HTTP 403
 ```
+
+When a site answers with an error status (403 bot challenge, 404, 5xx), its HTML is ignored because it isn't the real page, but technologies detected from the response headers and cookies are still reported alongside the error.
 
 ---
 
