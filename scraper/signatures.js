@@ -44,7 +44,7 @@ const signatures = [
     { name: "Magento",            location: "html",      pattern: /Magento_/i },
     { name: "PrestaShop",         location: "inline_js", pattern: /\bprestashop\s*=/i },
     { name: "PrestaShop",         location: "meta",      pattern: generator("PrestaShop") },
-    { name: "BigCommerce",        location: "html",      pattern: /bigcommerce\.com/i },
+    { name: "BigCommerce",        location: "html",      pattern: /cdn\d+\.bigcommerce\.com\/s-/i },
     { name: "OpenCart",           location: "html",      pattern: /route=common\/home/i },
   ]),
 
@@ -81,8 +81,8 @@ const signatures = [
 
   ...category("Analytics", [
     { name: "Google Analytics",   location: "inline_js", pattern: /gtag\(|GoogleAnalyticsObject/i },
-    { name: "Hotjar",             location: "inline_js", pattern: /hotjar/i },
-    { name: "Segment",            location: "inline_js", pattern: /analytics\.load\(/i },
+    { name: "Hotjar",             location: "inline_js", pattern: /_hjSettings|static\.hotjar\.com/i },
+    { name: "Segment",            location: "inline_js", pattern: /cdn\.segment\.com\/analytics\.js|\banalytics\.SNIPPET_VERSION/i },
     { name: "Mixpanel",           location: "inline_js", pattern: /mixpanel\.init\(/i },
     { name: "Amplitude",          location: "inline_js", pattern: /amplitude\.getInstance\(\)|amplitude\.init\(/i },
     { name: "Microsoft Clarity",  location: "scripts",   pattern: /clarity\.ms\/tag/i },
@@ -125,7 +125,7 @@ const signatures = [
     { name: "Tawk.to",            location: "scripts",   pattern: /tawk\.to/i },
     { name: "LiveChat",           location: "scripts",   pattern: /livechatinc\.com/i },
     { name: "Crisp",              location: "inline_js", pattern: /\$crisp\.push/i },
-    { name: "Tidio",              location: "scripts",   pattern: /tidio/i },
+    { name: "Tidio",              location: "scripts",   pattern: /code\.tidio\.co\//i },
     { name: "Freshchat",          location: "scripts",   pattern: /wchat\.freshchat\.com/i },
     { name: "Olark",              location: "inline_js", pattern: /olark\.identify\(/i },
   ]),
@@ -152,13 +152,14 @@ const signatures = [
     { name: "LiteSpeed",          location: "header",    pattern: /litespeed/i,        header: "server" },
     { name: "OpenResty",          location: "header",    pattern: /openresty/i,        header: "server" },
     { name: "Caddy",              location: "header",    pattern: /caddy/i,            header: "server" },
+    { name: "Phusion Passenger",  location: "header",    pattern: /phusion passenger/i, header: "server" },
   ]),
 
   ...category("Backend", [
     { name: "PHP",                location: "header",    pattern: /php/i,              header: "x-powered-by" },
     { name: "ASP.NET",            location: "header",    pattern: /asp\.net/i,         header: "x-powered-by" },
     { name: "Node.js",            location: "header",    pattern: /node\.js/i,         header: "x-powered-by" },
-    { name: "Ruby on Rails",      location: "header",    pattern: /phusion passenger/i, header: "server" },
+    { name: "Ruby on Rails",      location: "meta",      pattern: /<meta(?=[^>]*name=["']csrf-param["'])[^>]*content=["']authenticity_token["']/i },
     { name: "Django",             location: "cookies",   pattern: /^csrftoken$/ },
     { name: "Laravel",            location: "cookies",   pattern: /^laravel_session/ },
   ]),
