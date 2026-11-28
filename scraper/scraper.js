@@ -88,13 +88,15 @@ function fetchUrl(url, signal, publicOnly, maxRedirects = 5) {
 
 // tries https first, falls back to http if that fails
 async function fetchWithFallback(domain, timeoutMs, publicOnly) {
+  // one budget for the whole domain, so an unresponsive host costs timeoutMs, not one timeout per protocol
+  const signal = AbortSignal.timeout(timeoutMs);
   let lastErr;
   for (const protocol of ["https", "http"]) {
-    const signal = AbortSignal.timeout(timeoutMs);
     try {
       return await fetchUrl(toUrl(domain, protocol), signal, publicOnly);
     } catch (err) {
-      lastErr = signal.aborted ? new Error(`Timed out after ${timeoutMs}ms`) : err;
+      if (signal.aborted) throw new Error(`Timed out after ${timeoutMs}ms`);
+      lastErr = err;
     }
   }
   throw lastErr;

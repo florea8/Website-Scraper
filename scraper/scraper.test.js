@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "http";
+import net from "net";
 import { scrapeDomain, isPrivateAddress } from "./scraper.js";
 
 let server;
@@ -53,4 +54,18 @@ test("error pages report the HTTP status plus header and cookie detections only"
   assert.equal(result.error, "HTTP 403");
   const names = result.technologies.map((t) => t.name);
   assert.deepEqual(names.sort(), ["Laravel", "Nginx"]);
+});
+
+test("the timeout covers the whole domain, not each protocol attempt", async () => {
+  // accepts connections but never answers, so both https and http attempts would hang
+  const sockets = new Set();
+  const silent = net.createServer((socket) => sockets.add(socket));
+  await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));
+  const started = Date.now();
+  const result = await scrapeDomain(`127.0.0.1:${silent.address().port}`, { timeoutMs: 300 });
+  const elapsed = Date.now() - started;
+  for (const socket of sockets) socket.destroy();
+  silent.close();
+  assert.equal(result.error, "Timed out after 300ms");
+  assert.ok(elapsed < 500, `took ${elapsed}ms`);
 });
