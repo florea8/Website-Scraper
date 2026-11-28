@@ -270,6 +270,14 @@ h1 {
 	max-width: 240px;
 }
 
+.tech-category {
+	color: #0369a1;
+	font-size: 0.68rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
 .tech-proof {
 	color: var(--muted);
 	font-size: 0.75rem;

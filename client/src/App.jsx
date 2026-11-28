@@ -223,6 +223,7 @@ export default function App() {
                     <ul className="tech-list">
                       {result.technologies.map((tech) => (
                         <li key={tech.name}>
+                          <span className="tech-category">{tech.category}</span>
                           <strong>{tech.name}</strong>
                           {tech.proof && (
                             <span className="tech-proof">{tech.proof}</span>

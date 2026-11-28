@@ -109,8 +109,8 @@ Response:
   "domain": "example.com",
   "success": true,
   "technologies": [
-    { "name": "Nginx", "proof": "header server: \"nginx\"" },
-    { "name": "Google Analytics", "proof": "inline JS contains \"gtag('config'...\"" }
+    { "name": "Nginx", "category": "Web Server", "proof": "header server: \"nginx\"" },
+    { "name": "Google Analytics", "category": "Analytics", "proof": "inline JS contains \"gtag('config'...\"" }
   ],
   "durationMs": 843
 }

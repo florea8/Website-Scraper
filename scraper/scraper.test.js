@@ -46,7 +46,8 @@ test("publicOnly blocks hostnames that resolve to private addresses", async () =
 test("private addresses are allowed without publicOnly (CLI use)", async () => {
   const result = await scrapeDomain(`127.0.0.1:${port}`);
   assert.equal(result.error, undefined);
-  assert.ok(result.technologies.some((t) => t.name === "Nginx"));
+  const nginx = result.technologies.find((t) => t.name === "Nginx");
+  assert.equal(nginx.category, "Web Server");
 });
 
 test("error pages report the HTTP status plus header and cookie detections only", async () => {

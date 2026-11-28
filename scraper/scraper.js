@@ -221,7 +221,7 @@ function detect(buckets, rules) {
         }
         break;
     }
-    if (matched) results.push({ name: fp.name, proof });
+    if (matched) results.push({ name: fp.name, category: fp.category, proof });
   }
   return results;
 }
