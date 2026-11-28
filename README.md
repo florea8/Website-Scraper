@@ -64,7 +64,7 @@ Website-Scraper/
 
 ### 1. CLI batch scan
 
-Reads all domains from a file and writes `results.csv`.
+Reads all domains from a file and writes `results.csv`. Each row is written as soon as its domain finishes (so rows follow completion order), which means an interrupted scan still keeps everything scanned so far.
 
 ```bash
 cd scraper

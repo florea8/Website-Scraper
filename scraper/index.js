@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { createWriteStream } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { scrapeDomain } from "./scraper.js";
@@ -71,21 +72,17 @@ function formatTechnologies(technologies) {
 	return technologies.map((t) => t.name).join("|");
 }
 
-function createCsv(results) {
-	const header = ["domain", "technologies_count", "technologies", "error"].join(",");
-	const rows = results.map((result) => {
-		const techCount = result.technologies.length;
-		return [
-			result.domain,
-			techCount,
-			formatTechnologies(result.technologies),
-			result.error || "",
-		]
-			.map(toCsvCell)
-			.join(",");
-	});
+const CSV_HEADER = ["domain", "technologies_count", "technologies", "error"].join(",");
 
-	return [header, ...rows].join("\n");
+function toCsvRow(result) {
+	return [
+		result.domain,
+		result.technologies.length,
+		formatTechnologies(result.technologies),
+		result.error || "",
+	]
+		.map(toCsvCell)
+		.join(",");
 }
 
 function printSummary(results, elapsedMs) {
@@ -101,7 +98,7 @@ function printSummary(results, elapsedMs) {
 	console.log(JSON.stringify(summary, null, 2));
 }
 
-async function scrapeAll(domains, concurrency, timeoutMs) {
+async function scrapeAll(domains, concurrency, timeoutMs, onResult) {
 	const results = [];
 	let completed = 0;
 	const total = domains.length;
@@ -121,6 +118,7 @@ async function scrapeAll(domains, concurrency, timeoutMs) {
 				error: result.error || null,
 				durationMs,
 			};
+			onResult(results[i]);
 
 			completed += 1;
 			const marker = success ? "ok" : "fail";
@@ -158,12 +156,17 @@ async function main() {
 		console.log(`Using concurrency=${args.concurrency}`);
 		console.log(`Timeout=${args.timeoutMs}ms`);
 
-		const startedAt = Date.now();
-		const results = await scrapeAll(domains, args.concurrency, args.timeoutMs);
-		const elapsedMs = Date.now() - startedAt;
-
+		// rows are written as each domain finishes, so a crash or Ctrl+C keeps the work done so far
 		await fs.mkdir(path.dirname(csvPath), { recursive: true });
-		await fs.writeFile(csvPath, createCsv(results), "utf-8");
+		const csv = createWriteStream(csvPath, "utf-8");
+		csv.write(`${CSV_HEADER}\n`);
+
+		const startedAt = Date.now();
+		const results = await scrapeAll(domains, args.concurrency, args.timeoutMs, (result) =>
+			csv.write(`${toCsvRow(result)}\n`)
+		);
+		const elapsedMs = Date.now() - startedAt;
+		await new Promise((resolve, reject) => csv.end((error) => (error ? reject(error) : resolve())));
 
 		console.log(`\nCSV: ${csvPath}`);
 		printSummary(results, elapsedMs);
