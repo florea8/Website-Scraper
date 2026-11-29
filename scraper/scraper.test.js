@@ -50,11 +50,11 @@ test("private addresses are allowed without publicOnly (CLI use)", async () => {
   assert.equal(nginx.category, "Web Server");
 });
 
-test("error pages report the HTTP status plus header and cookie detections only", async () => {
+test("error pages report the HTTP status plus header and cookie detections (and what they imply) only", async () => {
   const result = await scrapeDomain(`127.0.0.1:${port}/blocked`);
   assert.equal(result.error, "HTTP 403");
   const names = result.technologies.map((t) => t.name);
-  assert.deepEqual(names.sort(), ["Laravel", "Nginx"]);
+  assert.deepEqual(names.sort(), ["Laravel", "Nginx", "PHP"]);
 });
 
 test("the timeout covers the whole domain, not each protocol attempt", async () => {

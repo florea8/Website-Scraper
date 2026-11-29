@@ -5,6 +5,7 @@ import dns from "dns";
 import net from "net";
 import { toUrl, dedupe } from "./utils.js";
 import fingerprints from "./signatures.js";
+import { addImplied } from "./implications.js";
 
 const DEFAULT_TIMEOUT_MS = 8000;
 const MAX_BODY_BYTES = 3 * 1024 * 1024; // enough for detection, protects memory from huge/endless responses
@@ -241,7 +242,7 @@ export async function scrapeDomain(domain, options = {}) {
   // error pages (404, 403 challenge, 500...) and redirect loops are not the real site,
   // so their HTML is ignored — but headers and cookies still come from the site's server
   if (statusCode >= 300) {
-    return { technologies: dedupe(detect({ headers, cookies }, responseFingerprints)), error: `HTTP ${statusCode}` };
+    return { technologies: addImplied(dedupe(detect({ headers, cookies }, responseFingerprints))), error: `HTTP ${statusCode}` };
   }
   const buckets = {
     html,
@@ -252,5 +253,5 @@ export async function scrapeDomain(domain, options = {}) {
     headers,
     cookies,
   };
-  return { technologies: dedupe(detect(buckets, fingerprints)) };
+  return { technologies: addImplied(dedupe(detect(buckets, fingerprints))) };
 }

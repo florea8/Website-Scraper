@@ -9,7 +9,7 @@ A Node.js tool that identifies technologies used on websites by analysing the ra
 ## How it works
 
 ```
-domain → HTTP fetch (https with http fallback) → extract buckets → match signatures → result
+domain → HTTP fetch (https with http fallback) → extract buckets → match signatures → add implied technologies → result
 ```
 
 Each HTTP response is split into **buckets**:
@@ -25,6 +25,8 @@ Each HTTP response is split into **buckets**:
 | `cookies` | Parsed `Set-Cookie` names |
 
 Each signature in `signatures.js` targets exactly one bucket with a regex. When it matches, the result includes an **evidence** string showing the exact snippet that triggered the detection.
+
+Some technologies can't be seen directly but follow from others: WooCommerce needs WordPress, which needs PHP. `implications.js` lists these relations, and the technologies they add carry the evidence `implied by <technology>`.
 
 ### Why HTTP parsing and not Puppeteer
 
@@ -43,6 +45,7 @@ Website-Scraper/
 │   ├── server.js       # HTTP API server — POST /scan for single domain
 │   ├── scraper.js      # Core: fetch, extract buckets, run detection
 │   ├── signatures.js   # ~120 technology fingerprints
+│   ├── implications.js # Technologies that imply others (Next.js → React)
 │   ├── utils.js        # normalizeDomain, toUrl, dedupe
 │   ├── domains.csv     # Input file with domains to scan
 │   ├── results.csv     # Output file with scan results
