@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { normalizeDomain, CSV_HEADER, toCsvRow } from "../../scraper/utils.js";
 import "./App.css";
 
@@ -71,7 +71,9 @@ function matchesFilters(result, search, category) {
 }
 
 export default function App() {
-  const [domains, setDomains] = useState([]);
+  const [input, setInput] = useState("");
+  // the list being shown in the results, which the user may edit the input away from
+  const [scannedDomains, setScannedDomains] = useState([]);
   const [fileName, setFileName] = useState("");
   const [results, setResults] = useState([]);
   const [completed, setCompleted] = useState(0);
@@ -80,6 +82,8 @@ export default function App() {
   const [category, setCategory] = useState("");
   const fileInputRef = useRef(null);
   const abortRef = useRef(null);
+
+  const domains = useMemo(() => parseDomains(input), [input]);
 
   const totalTechs = results.reduce(
     (sum, r) => sum + (r?.technologies?.length || 0),
@@ -97,8 +101,7 @@ export default function App() {
     setFileName(file.name);
     const reader = new FileReader();
     reader.onload = (e) => {
-      const parsed = parseDomains(e.target.result);
-      setDomains(parsed);
+      setInput(e.target.result);
       setResults([]);
       setCompleted(0);
       clearFilters();
@@ -107,9 +110,15 @@ export default function App() {
     event.target.value = "";
   }
 
+  function onInputChange(event) {
+    setInput(event.target.value);
+    setFileName("");
+  }
+
   async function onScan() {
     if (!domains.length || isScanning) return;
     setIsScanning(true);
+    setScannedDomains(domains);
     setResults(new Array(domains.length).fill(null));
     setCompleted(0);
     clearFilters();
@@ -127,8 +136,8 @@ export default function App() {
     setIsScanning(false);
   }
 
-  const progress = domains.length
-    ? Math.round((completed / domains.length) * 100)
+  const progress = results.length
+    ? Math.round((completed / results.length) * 100)
     : 0;
 
   const successCount = results.filter((r) => r?.success).length;
@@ -137,7 +146,7 @@ export default function App() {
   const categories = [...new Set(results.flatMap((r) => r?.technologies.map((t) => t.category) ?? []))].sort();
   const query = search.trim().toLowerCase();
   const rows = results
-    .map((result, i) => ({ result, domain: domains[i] }))
+    .map((result, i) => ({ result, domain: scannedDomains[i] }))
     .filter(({ result }) => matchesFilters(result, query, category));
 
   return (
@@ -145,8 +154,19 @@ export default function App() {
       <section className="panel">
         <h1>Website Technologies Scanner</h1>
         <p className="subtitle">
-          Upload a CSV or TXT file with one domain per line.
+          Paste domains below or upload a CSV or TXT file, one domain per line.
         </p>
+
+        <textarea
+          className="domains-input"
+          rows={5}
+          placeholder={"example.com\nwordpress.org"}
+          aria-label="Domains, one per line"
+          spellCheck={false}
+          value={input}
+          onChange={onInputChange}
+          disabled={isScanning}
+        />
 
         <div className="upload-row">
           <button

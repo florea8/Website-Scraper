@@ -130,7 +130,7 @@ npm run dev
 # → http://localhost:5173
 ```
 
-Upload a `.csv` or `.txt` file with one domain per line. The UI scans all domains concurrently and shows live progress, per-domain results with evidence, and a summary with the total number of technologies detected.
+Paste domains into the page or upload a `.csv` or `.txt` file, one domain per line. The UI scans all domains concurrently and shows live progress, per-domain results with evidence, and a summary with the total number of technologies detected. A scan can be stopped at any point without losing its results, which can be searched, filtered by category and exported as CSV.
 
 ---
 
