@@ -199,6 +199,64 @@ h1 {
 	color: var(--muted);
 }
 
+/* ── Top technologies ── */
+.top-techs {
+	margin-top: 20px;
+}
+
+.top-techs h2 {
+	margin: 0;
+	font-size: 1rem;
+}
+
+.top-techs-note {
+	margin: 2px 0 10px;
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+
+.top-techs ol {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 6px;
+}
+
+.top-techs li {
+	display: grid;
+	grid-template-columns: 150px 1fr 90px;
+	align-items: center;
+	gap: 10px;
+	font-size: 0.85rem;
+}
+
+.top-techs-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.top-techs-track {
+	height: 12px;
+}
+
+.top-techs-bar {
+	display: block;
+	height: 100%;
+	background: var(--accent);
+	border-radius: 0 4px 4px 0;
+}
+
+.top-techs li:hover .top-techs-bar {
+	background: var(--accent-dark);
+}
+
+.top-techs-value {
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+}
+
 /* ── Filters ── */
 .filters {
 	margin-top: 20px;
@@ -339,6 +397,10 @@ input.filter-input {
 
 	.summary {
 		grid-template-columns: repeat(2, 1fr);
+	}
+
+	.top-techs li {
+		grid-template-columns: 110px 1fr 80px;
 	}
 }
 

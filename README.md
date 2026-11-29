@@ -59,7 +59,8 @@ Website-Scraper/
     ├── package.json    # Frontend dependencies and scripts
     └── src/
         ├── main.jsx    # React entry point
-        ├── App.jsx     # React UI — file upload, batch scan, live results
+        ├── App.jsx     # React UI — domain input, batch scan, live results
+        ├── TopTechnologies.jsx # Most used technologies chart
         └── App.css
 ```
 
@@ -130,7 +131,7 @@ npm run dev
 # → http://localhost:5173
 ```
 
-Paste domains into the page or upload a `.csv` or `.txt` file, one domain per line. The UI scans all domains concurrently and shows live progress, per-domain results with evidence, and a summary with the total number of technologies detected. A scan can be stopped at any point without losing its results, which can be searched, filtered by category and exported as CSV.
+Paste domains into the page or upload a `.csv` or `.txt` file, one domain per line. The UI scans all domains concurrently and shows live progress, per-domain results with evidence, and a summary with totals and the most used technologies. A scan can be stopped at any point without losing its results, which can be searched, filtered by category and exported as CSV.
 
 ---
 

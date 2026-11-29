@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { normalizeDomain, CSV_HEADER, toCsvRow } from "../../scraper/utils.js";
+import TopTechnologies from "./TopTechnologies.jsx";
 import "./App.css";
 
 const API_BASE = import.meta.env.VITE_SCRAPER_API_URL || "http://localhost:3001";
@@ -233,6 +234,8 @@ export default function App() {
             </div>
           </div>
         )}
+
+        <TopTechnologies results={results} />
 
         {!isScanning && completed > 0 && (
           <button className="btn btn--secondary export-btn" onClick={() => downloadCsv(results)}>
