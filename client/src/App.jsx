@@ -58,18 +58,34 @@ function downloadCsv(results) {
   URL.revokeObjectURL(link.href);
 }
 
+// search looks in the domain and in technology names; domains still being scanned can't match a filter
+function matchesFilters(result, search, category) {
+  if (!search && !category) return true;
+  if (!result) return false;
+  const { domain, technologies } = result;
+  const inCategory = !category || technologies.some((t) => t.category === category);
+  return inCategory && [domain, ...technologies.map((t) => t.name)].some((text) => text.toLowerCase().includes(search));
+}
+
 export default function App() {
   const [domains, setDomains] = useState([]);
   const [fileName, setFileName] = useState("");
   const [results, setResults] = useState([]);
   const [completed, setCompleted] = useState(0);
   const [isScanning, setIsScanning] = useState(false);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
   const fileInputRef = useRef(null);
 
   const totalTechs = results.reduce(
     (sum, r) => sum + (r?.technologies?.length || 0),
     0
   );
+
+  function clearFilters() {
+    setSearch("");
+    setCategory("");
+  }
 
   function onFileChange(event) {
     const file = event.target.files[0];
@@ -81,6 +97,7 @@ export default function App() {
       setDomains(parsed);
       setResults([]);
       setCompleted(0);
+      clearFilters();
     };
     reader.readAsText(file);
     event.target.value = "";
@@ -91,6 +108,7 @@ export default function App() {
     setIsScanning(true);
     setResults(new Array(domains.length).fill(null));
     setCompleted(0);
+    clearFilters();
 
     await scanWithConcurrency(domains, CONCURRENCY, (index, result) => {
       setResults((prev) => {
@@ -110,6 +128,12 @@ export default function App() {
 
   const successCount = results.filter((r) => r?.success).length;
   const failCount = results.filter((r) => r && !r.success).length;
+
+  const categories = [...new Set(results.flatMap((r) => r?.technologies.map((t) => t.category) ?? []))].sort();
+  const query = search.trim().toLowerCase();
+  const rows = results
+    .map((result, i) => ({ result, domain: domains[i] }))
+    .filter(({ result }) => matchesFilters(result, query, category));
 
   return (
     <main className="page">
@@ -187,11 +211,38 @@ export default function App() {
         )}
 
         {results.some(Boolean) && (
+          <div className="filters">
+            <input
+              className="filter-input"
+              type="search"
+              placeholder="Search domain or technology"
+              aria-label="Search domain or technology"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select
+              className="filter-input"
+              aria-label="Category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <option value="">All categories</option>
+              {categories.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+            <span className="filter-count" role="status">
+              {rows.length} of {results.length} domains
+            </span>
+          </div>
+        )}
+
+        {results.some(Boolean) && (
           <div className="results-list">
-            {results.map((result, i) =>
+            {rows.map(({ result, domain }) =>
               result ? (
                 <div
-                  key={i}
+                  key={domain}
                   className={`result-row${
                     result.success ? "" : " result-row--fail"
                   }`}
@@ -221,8 +272,8 @@ export default function App() {
                   )}
                 </div>
               ) : (
-                <div key={i} className="result-row result-row--pending">
-                  <span className="result-domain">{domains[i]}</span>
+                <div key={domain} className="result-row result-row--pending">
+                  <span className="result-domain">{domain}</span>
                   <span className="result-badge">pending</span>
                 </div>
               )

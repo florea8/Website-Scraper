@@ -185,6 +185,36 @@ h1 {
 	color: var(--muted);
 }
 
+/* ── Filters ── */
+.filters {
+	margin-top: 20px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.filter-input {
+	font: inherit;
+	font-size: 0.9rem;
+	color: var(--text);
+	background: #fff;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	padding: 8px 12px;
+}
+
+input.filter-input {
+	flex: 1;
+	min-width: 200px;
+}
+
+.filter-count {
+	font-size: 0.85rem;
+	color: var(--muted);
+	white-space: nowrap;
+}
+
 /* ── Results list ── */
 .results-list {
 	margin-top: 20px;
