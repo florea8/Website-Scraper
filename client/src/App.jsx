@@ -16,11 +16,12 @@ function parseDomains(text) {
   ];
 }
 
-async function scanWithConcurrency(domains, concurrency, onResult) {
+// aborting `signal` cancels the running requests and leaves the remaining domains without a result
+async function scanWithConcurrency(domains, concurrency, signal, onResult) {
   let index = 0;
 
   async function worker() {
-    while (index < domains.length) {
+    while (index < domains.length && !signal.aborted) {
       const current = index++;
       const domain = domains[current];
       const start = Date.now();
@@ -29,10 +30,12 @@ async function scanWithConcurrency(domains, concurrency, onResult) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ domain }),
+          signal,
         });
         const payload = await response.json();
         onResult(current, { ...payload, domain, durationMs: Date.now() - start });
       } catch (err) {
+        if (signal.aborted) return;
         onResult(current, {
           domain,
           success: false,
@@ -50,7 +53,7 @@ async function scanWithConcurrency(domains, concurrency, onResult) {
 }
 
 function downloadCsv(results) {
-  const csv = [CSV_HEADER, ...results.map(toCsvRow)].join("\n");
+  const csv = [CSV_HEADER, ...results.filter(Boolean).map(toCsvRow)].join("\n");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   link.download = "results.csv";
@@ -76,6 +79,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const fileInputRef = useRef(null);
+  const abortRef = useRef(null);
 
   const totalTechs = results.reduce(
     (sum, r) => sum + (r?.technologies?.length || 0),
@@ -110,7 +114,8 @@ export default function App() {
     setCompleted(0);
     clearFilters();
 
-    await scanWithConcurrency(domains, CONCURRENCY, (index, result) => {
+    abortRef.current = new AbortController();
+    await scanWithConcurrency(domains, CONCURRENCY, abortRef.current.signal, (index, result) => {
       setResults((prev) => {
         const next = [...prev];
         next[index] = result;
@@ -180,6 +185,11 @@ export default function App() {
               <div className="progress-fill" style={{ width: `${progress}%` }} />
             </div>
             <span className="progress-label">{progress}%</span>
+            {isScanning && (
+              <button className="btn btn--secondary" onClick={() => abortRef.current.abort()}>
+                Stop
+              </button>
+            )}
           </div>
         )}
 
@@ -274,7 +284,7 @@ export default function App() {
               ) : (
                 <div key={domain} className="result-row result-row--pending">
                   <span className="result-domain">{domain}</span>
-                  <span className="result-badge">pending</span>
+                  <span className="result-badge">{isScanning ? "pending" : "not scanned"}</span>
                 </div>
               )
             )}
