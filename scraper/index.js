@@ -64,8 +64,12 @@ async function scrapeAll(domains, concurrency, timeoutMs, onResult) {
 	let completed = 0;
 	const total = domains.length;
 
-	async function worker(startIndex) {
-		for (let i = startIndex; i < total; i += concurrency) {
+	let next = 0;
+
+	// workers share one queue, so a slow domain holds up only the worker scanning it
+	async function worker() {
+		while (next < total) {
+			const i = next++;
 			const domain = domains[i];
 			const start = Date.now();
 			const result = await scrapeDomain(domain, { timeoutMs });
@@ -92,7 +96,7 @@ async function scrapeAll(domains, concurrency, timeoutMs, onResult) {
 	const workers = [];
 	const workersCount = Math.max(1, Math.min(concurrency, total));
 	for (let i = 0; i < workersCount; i += 1) {
-		workers.push(worker(i));
+		workers.push(worker());
 	}
 
 	await Promise.all(workers);

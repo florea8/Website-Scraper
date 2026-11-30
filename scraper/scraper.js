@@ -3,12 +3,19 @@ import https from "https";
 import http from "http";
 import dns from "dns";
 import net from "net";
+import zlib from "zlib";
 import { toUrl, dedupe } from "./utils.js";
 import fingerprints from "./signatures.js";
 import { addImplied } from "./implications.js";
 
 const DEFAULT_TIMEOUT_MS = 8000;
 const MAX_BODY_BYTES = 3 * 1024 * 1024; // enough for detection, protects memory from huge/endless responses
+
+const decoders = {
+  gzip: zlib.createGunzip,
+  br: zlib.createBrotliDecompress,
+  deflate: zlib.createInflate,
+};
 
 // loopback, private, link-local (cloud metadata), CGNAT, multicast and reserved ranges
 const privateRanges = new net.BlockList();
@@ -55,6 +62,7 @@ function fetchUrl(url, signal, publicOnly, maxRedirects = 5) {
           "User-Agent": "Mozilla/5.0 (compatible; TechDetector/1.0)",
           Accept: "text/html,application/xhtml+xml",
           "Accept-Language": "en-US,en;q=0.9",
+          "Accept-Encoding": Object.keys(decoders).join(", "),
         },
         rejectUnauthorized: false, // some small sites use self-signed certs
         signal,
@@ -72,20 +80,24 @@ function fetchUrl(url, signal, publicOnly, maxRedirects = 5) {
           resolve(fetchUrl(new URL(res.headers.location, url).href, signal, publicOnly, maxRedirects - 1));
           return;
         }
+        const decoder = decoders[res.headers["content-encoding"]?.toLowerCase()]?.();
+        const body = decoder ? res.pipe(decoder) : res;
         const chunks = [];
         let size = 0;
         const done = () =>
           resolve({ statusCode: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString("utf-8") });
-        res.on("data", (c) => {
+        body.on("data", (c) => {
           chunks.push(c);
           size += c.length;
           if (size >= MAX_BODY_BYTES) {
             done();
+            body.destroy(); // don't decompress data that was already received
             req.destroy();
           }
         });
-        res.on("end", done);
+        body.on("end", done);
         res.on("error", reject);
+        decoder?.on("error", done); // corrupt compression: the headers and the text read so far are still valid
       }
     );
     req.on("error", reject);

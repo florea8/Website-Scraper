@@ -2,6 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "http";
 import net from "net";
+import zlib from "zlib";
 import { scrapeDomain, isPrivateAddress } from "./scraper.js";
 
 // 1 MB of text that makes careless regexes or array handling blow up
@@ -18,6 +19,18 @@ const hostilePages = {
   "/many-classes": `<p class="${repeat("a ")}">`,
 };
 
+const page = '<link href="/wp-content/style.css">';
+const compressedPages = {
+  "/gzip": ["gzip", zlib.gzipSync(page)],
+  "/gzip-uppercase": ["GZIP", zlib.gzipSync(page)],
+  "/br": ["br", zlib.brotliCompressSync(page)],
+  "/deflate": ["deflate", zlib.deflateSync(page)],
+  "/corrupt": ["gzip", "not gzip"],
+  "/empty": ["gzip", ""],
+  // 200 MB of zeros in about 200 KB
+  "/bomb": ["gzip", zlib.gzipSync(Buffer.alloc(200 * 2 ** 20))],
+};
+
 let server;
 let port;
 
@@ -32,6 +45,12 @@ before(async () => {
     if (req.url === "/bad-redirect") {
       res.writeHead(302, { Location: "http://[bad" });
       res.end();
+      return;
+    }
+    if (compressedPages[req.url]) {
+      const [encoding, body] = compressedPages[req.url];
+      res.writeHead(200, { "Content-Encoding": encoding, Server: "nginx" });
+      res.end(body);
       return;
     }
     if (hostilePages[req.url]) {
@@ -109,3 +128,25 @@ for (const url of Object.keys(hostilePages)) {
     assert.ok(elapsed < 3000, `took ${elapsed}ms`);
   });
 }
+
+for (const url of ["/gzip", "/gzip-uppercase", "/br", "/deflate"]) {
+  test(`compressed pages are read: ${url}`, async () => {
+    const { technologies } = await scrapeDomain(`127.0.0.1:${port}${url}`);
+    assert.ok(technologies.some((t) => t.name === "WordPress"));
+  });
+}
+
+for (const url of ["/corrupt", "/empty"]) {
+  test(`unreadable compression still reports the headers: ${url}`, async () => {
+    const result = await scrapeDomain(`127.0.0.1:${port}${url}`);
+    assert.deepEqual(result.technologies.map((t) => t.name), ["Nginx"]);
+  });
+}
+
+test("a compressed bomb is not expanded past the size limit", async () => {
+  const before = process.memoryUsage().rss;
+  const result = await scrapeDomain(`127.0.0.1:${port}/bomb`);
+  const grownMb = (process.memoryUsage().rss - before) / 2 ** 20;
+  assert.equal(result.error, undefined);
+  assert.ok(grownMb < 100, `memory grew by ${Math.round(grownMb)} MB`);
+});
