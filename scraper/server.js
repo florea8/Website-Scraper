@@ -1,8 +1,11 @@
 import http from "http";
+import { fileURLToPath } from "url";
 import { scrapeDomain } from "./scraper.js";
 import { normalizeDomain } from "./utils.js";
+import { loadStaticFiles } from "./static.js";
 
 const PORT = Number(process.env.PORT || 3001);
+const CLIENT_DIR = process.env.CLIENT_DIR || fileURLToPath(new URL("../client/dist", import.meta.url));
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "http://localhost:5173";
 const REQUEST_TIMEOUT_MS = Math.max(1000, Number(process.env.REQUEST_TIMEOUT_MS || 15000));
 const MAX_REQUEST_BYTES = 10 * 1024; // a {"domain": "..."} body is tiny; anything bigger is abuse
@@ -53,6 +56,8 @@ function readJsonBody(req) {
   });
 }
 
+const staticFiles = await loadStaticFiles(CLIENT_DIR);
+
 const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") {
     setCorsHeaders(res);
@@ -87,10 +92,19 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  const file = req.method === "GET" && staticFiles.get(req.url.split("?")[0]);
+  if (file) {
+    res.writeHead(200, { "Content-Type": file.type });
+    res.end(file.body);
+    return;
+  }
+
   sendJson(res, 404, { error: "Not found" });
 });
 
 server.listen(PORT, () => {
-  console.log(`Scraper API running on http://localhost:${PORT}`);
+  const { port } = server.address();
+  console.log(`Scraper API running on http://localhost:${port}`);
+  console.log(staticFiles.size ? "UI available at the same address" : "UI not built, serving the API only");
   console.log(`Allowed origin: ${ALLOWED_ORIGIN}`);
 });

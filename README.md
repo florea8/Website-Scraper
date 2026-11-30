@@ -44,9 +44,11 @@ The trade-off is that technologies injected only *after* JavaScript executes (e.
 
 ```
 Website-Scraper/
+├── package.json        # npm run setup, npm start
 ├── scraper/
 │   ├── index.js        # CLI batch runner — reads domains, writes results.csv
 │   ├── server.js       # HTTP API server — POST /scan for single domain
+│   ├── static.js       # Serves the built UI
 │   ├── scraper.js      # Core: fetch, extract buckets, run detection
 │   ├── signatures.js   # ~120 technology fingerprints
 │   ├── implications.js # Technologies that imply others (Next.js → React)
@@ -69,6 +71,16 @@ Website-Scraper/
 ---
 
 ## Running the project
+
+### Quick start
+
+Needs Node.js 22.12 or newer.
+
+```bash
+npm run setup   # once, installs the UI dependencies
+npm start       # builds the UI and starts everything
+# → http://localhost:3001
+```
 
 ### 1. CLI batch scan
 
@@ -124,7 +136,9 @@ Response:
 }
 ```
 
-### 3. Frontend
+### 3. Frontend (development)
+
+Needs the API server running as well. The page reloads as you edit the code.
 
 ```bash
 cd client

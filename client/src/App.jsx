@@ -3,7 +3,8 @@ import { parseDomains, CSV_HEADER, toCsvRow } from "../../scraper/utils.js";
 import TopTechnologies from "./TopTechnologies.jsx";
 import "./App.css";
 
-const API_BASE = import.meta.env.VITE_SCRAPER_API_URL || "http://localhost:3001";
+// the built UI is served by the API server itself, so there it uses the same address
+const API_BASE = import.meta.env.VITE_SCRAPER_API_URL || (import.meta.env.DEV ? "http://localhost:3001" : "");
 const CONCURRENCY = 8;
 
 // aborting `signal` cancels the running requests and leaves the remaining domains without a result
