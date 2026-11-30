@@ -1,21 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { normalizeDomain, CSV_HEADER, toCsvRow } from "../../scraper/utils.js";
+import { parseDomains, CSV_HEADER, toCsvRow } from "../../scraper/utils.js";
 import TopTechnologies from "./TopTechnologies.jsx";
 import "./App.css";
 
 const API_BASE = import.meta.env.VITE_SCRAPER_API_URL || "http://localhost:3001";
 const CONCURRENCY = 8;
-
-function parseDomains(text) {
-  return [
-    ...new Set(
-      text
-        .split(/\r?\n/)
-        .map(normalizeDomain)
-        .filter(Boolean)
-    ),
-  ];
-}
 
 // aborting `signal` cancels the running requests and leaves the remaining domains without a result
 async function scanWithConcurrency(domains, concurrency, signal, onResult) {
@@ -33,7 +22,9 @@ async function scanWithConcurrency(domains, concurrency, signal, onResult) {
           body: JSON.stringify({ domain }),
           signal,
         });
-        const payload = await response.json();
+        // error replies have no technologies, and the ones sent by a proxy may not even be JSON
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload) throw new Error(payload?.error || `Server error (HTTP ${response.status})`);
         onResult(current, { ...payload, domain, durationMs: Date.now() - start });
       } catch (err) {
         if (signal.aborted) return;

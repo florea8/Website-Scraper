@@ -3,7 +3,7 @@ import { createWriteStream } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { scrapeDomain } from "./scraper.js";
-import { normalizeDomain, CSV_HEADER, toCsvRow } from "./utils.js";
+import { parseDomains, CSV_HEADER, toCsvRow } from "./utils.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,18 +44,6 @@ function parseArgs(argv) {
 	}
 
 	return args;
-}
-
-async function loadDomains(filePath) {
-	const raw = await fs.readFile(filePath, "utf-8");
-	const lines = raw
-		.split(/\r?\n/)
-		.map((line) => line.trim())
-		.filter((line) => line && !line.startsWith("#"))
-		.map((line) => normalizeDomain(line))
-		.filter(Boolean);
-
-	return [...new Set(lines)];
 }
 
 function printSummary(results, elapsedMs) {
@@ -118,7 +106,7 @@ async function main() {
 		const csvPath = path.isAbsolute(args.csv) ? args.csv : path.join(__dirname, args.csv);
 
 		console.log("Loading domains...");
-		const domains = await loadDomains(inputPath);
+		const domains = parseDomains(await fs.readFile(inputPath, "utf-8"));
 		if (domains.length === 0) {
 			console.error(`No domains found in ${inputPath}`);
 			process.exitCode = 1;
