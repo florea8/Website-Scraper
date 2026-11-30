@@ -2,18 +2,19 @@
 //   name    what to call it in the output
 //   location:   which part of the response to look at:
 //               "html"        raw HTML body
-//               "meta"        <meta> tag strings
+//               "meta"        each <meta> tag string
 //               "scripts"     src/href values from <script> and <link> tags
 //               "inline_js"   content of inline <script> blocks
 //               "css_classes" class="..." attribute values
 //               "header"      a specific HTTP response header
 //               "cookies"     Set-Cookie header names
-//   pattern:  regex to match against that part
+//   pattern:  regex to match against that part; pages are untrusted, so its time must stay proportional
+//             to the text: no open-ended repeat after a prefix that can occur many times (anchor or bound it)
 // rules are grouped by category, which every rule in the group gets in its `category` field
 // a technology may have several rules; it is reported once, with the first match as proof
 
 // <meta name="generator" content="<value>..."> in any attribute order
-const generator = (value) => new RegExp(`<meta(?=[^>]*name=["']generator["'])[^>]*content=["']${value}`, "i");
+const generator = (value) => new RegExp(`^<meta(?=[^>]*name=["']generator["'])[^>]*content=["']${value}`, "i");
 
 const category = (name, rules) => rules.map((rule) => ({ ...rule, category: name }));
 
@@ -52,7 +53,7 @@ const signatures = [
     { name: "React",              location: "scripts",   pattern: /react(\.production\.min|\.development|[-_]dom)/i },
     { name: "Next.js",            location: "html",      pattern: /_next\/static/i },
     { name: "Nuxt.js",            location: "html",      pattern: /_nuxt\//i },
-    { name: "Vue.js",             location: "scripts",   pattern: /vue(\.min|@\d).*\.js/i },
+    { name: "Vue.js",             location: "scripts",   pattern: /vue(\.min|@\d).{0,200}\.js/i },
     { name: "Angular",            location: "html",      pattern: /ng-version=/i },
     { name: "Svelte",             location: "html",      pattern: /__svelte/i },
     { name: "Gatsby",             location: "inline_js", pattern: /___gatsby/ },
@@ -159,7 +160,7 @@ const signatures = [
     { name: "PHP",                location: "header",    pattern: /php/i,              header: "x-powered-by" },
     { name: "ASP.NET",            location: "header",    pattern: /asp\.net/i,         header: "x-powered-by" },
     { name: "Node.js",            location: "header",    pattern: /node\.js/i,         header: "x-powered-by" },
-    { name: "Ruby on Rails",      location: "meta",      pattern: /<meta(?=[^>]*name=["']csrf-param["'])[^>]*content=["']authenticity_token["']/i },
+    { name: "Ruby on Rails",      location: "meta",      pattern: /^<meta(?=[^>]*name=["']csrf-param["'])[^>]*content=["']authenticity_token["']/i },
     { name: "Django",             location: "cookies",   pattern: /^csrftoken$/ },
     { name: "Laravel",            location: "cookies",   pattern: /^laravel_session/ },
   ]),

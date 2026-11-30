@@ -4,6 +4,20 @@ import http from "http";
 import net from "net";
 import { scrapeDomain, isPrivateAddress } from "./scraper.js";
 
+// 1 MB of text that makes careless regexes or array handling blow up
+const repeat = (text) => text.repeat(2 ** 20 / text.length);
+const hostilePages = {
+  "/script-starts": repeat("<script "),
+  "/script-tags": repeat("<script>"),
+  "/meta-starts": repeat("<meta "),
+  "/meta-in-one-tag": `${repeat("<meta ")}>`,
+  "/link-starts": repeat("<link "),
+  "/src-values": `<script ${repeat("src='")}>`,
+  "/vue-url": `<script src="${repeat("vue@1")}">`,
+  "/jquery-url": `<script src="${repeat("jquery-1")}">`,
+  "/many-classes": `<p class="${repeat("a ")}">`,
+};
+
 let server;
 let port;
 
@@ -18,6 +32,10 @@ before(async () => {
     if (req.url === "/bad-redirect") {
       res.writeHead(302, { Location: "http://[bad" });
       res.end();
+      return;
+    }
+    if (hostilePages[req.url]) {
+      res.end(hostilePages[req.url]);
       return;
     }
     res.writeHead(200, { "Content-Type": "text/html", Server: "nginx" });
@@ -80,3 +98,14 @@ test("the timeout covers the whole domain, not each protocol attempt", async () 
   assert.equal(result.error, "Timed out after 300ms");
   assert.ok(elapsed < 500, `took ${elapsed}ms`);
 });
+
+for (const url of Object.keys(hostilePages)) {
+  test(`a crafted page cannot block the process: ${url}`, async () => {
+    const started = Date.now();
+    const result = await scrapeDomain(`127.0.0.1:${port}${url}`);
+    const elapsed = Date.now() - started;
+    assert.equal(result.error, undefined);
+    // takes milliseconds when linear and minutes when quadratic, so the limit can be generous
+    assert.ok(elapsed < 3000, `took ${elapsed}ms`);
+  });
+}

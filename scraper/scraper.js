@@ -109,28 +109,47 @@ async function fetchWithFallback(domain, timeoutMs, publicOnly) {
 }
 
 // html extraction
+// Pages are untrusted, so extraction must take time proportional to their size: a regex that retries
+// "up to the next >" from every "<script" lets a crafted page block the process, and no timeout can interrupt it.
+
+// opening tags with their end position, e.g. findTags(html, "meta") → [{ tag: "<meta ...>", end }]
+function findTags(html, name) {
+  const tags = [];
+  const startRe = new RegExp(`<${name}`, "gi");
+  let m;
+  while ((m = startRe.exec(html)) !== null) {
+    const close = html.indexOf(">", startRe.lastIndex);
+    if (close === -1) break;
+    startRe.lastIndex = close + 1;
+    tags.push({ tag: html.slice(m.index, close + 1), end: close + 1 });
+  }
+  return tags;
+}
+
 // pulls out all meta tag strings
 function extractMeta(html) {
-  return (html.match(/<meta[^>]+>/gi) || []).join(" ");
+  return findTags(html, "meta").map(({ tag }) => tag);
 }
 
 // collects src values from <script src="..."> and href values from <link href="..."> only
 function extractScripts(html) {
-  const srcs = [];
-  const scriptRe = /<script[^>]+\bsrc=["']([^"']+)["'][^>]*>/gi;
-  const linkRe = /<link[^>]+\bhref=["']([^"']+)["'][^>]*>/gi;
-  let m;
-  while ((m = scriptRe.exec(html)) !== null) srcs.push(m[1]);
-  while ((m = linkRe.exec(html)) !== null) srcs.push(m[1]);
-  return srcs;
+  const values = (name, attribute) =>
+    findTags(html, name).map(({ tag }) => [...tag.matchAll(attribute)].at(-1)?.[1]).filter(Boolean);
+  return [...values("script", /\bsrc=["']([^"']+)["']/gi), ...values("link", /\bhref=["']([^"']+)["']/gi)];
 }
 
 // grabs the text inside inline <script> blocks (not external ones)
 function extractInlineJs(html) {
   const blocks = [];
-  const re = /<script(?![^>]*\bsrc\b)[^>]*>([\s\S]*?)<\/script>/gi;
-  let m;
-  while ((m = re.exec(html)) !== null) blocks.push(m[1]);
+  const closeRe = /<\/script>/gi;
+  for (const { tag, end } of findTags(html, "script")) {
+    // a "<script" inside the previous block's text is not a tag
+    if (end <= closeRe.lastIndex || /\bsrc\b/i.test(tag)) continue;
+    closeRe.lastIndex = end;
+    const close = closeRe.exec(html);
+    if (!close) break;
+    blocks.push(html.slice(end, close.index));
+  }
   return blocks.join("\n");
 }
 
@@ -139,7 +158,7 @@ function extractCssClasses(html) {
   const classes = [];
   const re = /class=["']([^"']+)["']/gi;
   let m;
-  while ((m = re.exec(html)) !== null) classes.push(...m[1].split(/\s+/));
+  while ((m = re.exec(html)) !== null) classes.push(m[1]);
   return classes.join(" ");
 }
 
@@ -183,9 +202,12 @@ function detect(buckets, rules) {
         }
         break;
       case "meta":
-        if (fp.pattern.test(buckets.meta)) {
-          proof = `meta tag contains "${getSnippet(buckets.meta, fp.pattern)}"`;
-          matched = true;
+        for (const tag of buckets.meta) {
+          if (fp.pattern.test(tag)) {
+            proof = `meta tag contains "${getSnippet(tag, fp.pattern)}"`;
+            matched = true;
+            break;
+          }
         }
         break;
       case "scripts":

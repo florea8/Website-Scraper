@@ -19,7 +19,7 @@ Each HTTP response is split into **buckets**:
 | Bucket | What it contains |
 |---|---|
 | `html` | Full raw HTML body |
-| `meta` | All `<meta>` tag strings |
+| `meta` | Every `<meta>` tag string |
 | `scripts` | `src` values from `<script>` and `href` from `<link>` only |
 | `inline_js` | Content of inline `<script>` blocks |
 | `css_classes` | All `class="..."` attribute values |
@@ -29,6 +29,8 @@ Each HTTP response is split into **buckets**:
 Each signature in `signatures.js` targets exactly one bucket with a regex. When it matches, the result includes an **evidence** string showing the exact snippet that triggered the detection.
 
 Some technologies can't be seen directly but follow from others: WooCommerce needs WordPress, which needs PHP. `implications.js` lists these relations, and the technologies they add carry the evidence `implied by <technology>`.
+
+Pages are untrusted input, so extraction and matching run in time proportional to the page size. A crafted page can't block the process through slow regexes.
 
 ### Why HTTP parsing and not Puppeteer
 
