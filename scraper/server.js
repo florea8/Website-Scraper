@@ -2,18 +2,24 @@ import http from "http";
 import { fileURLToPath } from "url";
 import { scrapeDomain } from "./scraper.js";
 import { normalizeDomain } from "./utils.js";
+import { createRateLimiter, clientAddress } from "./rateLimit.js";
 import { loadStaticFiles } from "./static.js";
 
 const PORT = Number(process.env.PORT || 3001);
 const CLIENT_DIR = process.env.CLIENT_DIR || fileURLToPath(new URL("../client/dist", import.meta.url));
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "http://localhost:5173";
 const REQUEST_TIMEOUT_MS = Math.max(1000, Number(process.env.REQUEST_TIMEOUT_MS || 15000));
+// off by default so local scans of long lists are not slowed down; set it on a public server
+const RATE_LIMIT_PER_MINUTE = Number(process.env.RATE_LIMIT_PER_MINUTE || 0);
+const TRUST_PROXY = process.env.TRUST_PROXY === "1";
+const MAX_CONCURRENT_SCANS = Number(process.env.MAX_CONCURRENT_SCANS || 32);
 const MAX_REQUEST_BYTES = 10 * 1024; // a {"domain": "..."} body is tiny; anything bigger is abuse
 
 function setCorsHeaders(res) {
   res.setHeader("Access-Control-Allow-Origin", ALLOWED_ORIGIN);
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Expose-Headers", "Retry-After");
 }
 
 function sendJson(res, statusCode, payload) {
@@ -56,6 +62,9 @@ function readJsonBody(req) {
   });
 }
 
+const secondsToWait = createRateLimiter(RATE_LIMIT_PER_MINUTE);
+let runningScans = 0;
+
 const staticFiles = await loadStaticFiles(CLIENT_DIR);
 
 const server = http.createServer(async (req, res) => {
@@ -67,6 +76,19 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && req.url === "/scan") {
+    if (runningScans >= MAX_CONCURRENT_SCANS) {
+      res.setHeader("Retry-After", 1);
+      sendJson(res, 503, { error: "Server busy, try again shortly" });
+      return;
+    }
+    const wait = secondsToWait(clientAddress(req, TRUST_PROXY));
+    if (wait) {
+      res.setHeader("Retry-After", wait);
+      sendJson(res, 429, { error: `Too many scans, try again in ${wait}s` });
+      return;
+    }
+
+    runningScans += 1;
     try {
       const body = await readJsonBody(req);
       const domain = normalizeDomain(body.domain);
@@ -89,6 +111,8 @@ const server = http.createServer(async (req, res) => {
     } catch (error) {
       sendJson(res, error.statusCode || 400, { error: error.message || "Request failed" });
       return;
+    } finally {
+      runningScans -= 1;
     }
   }
 

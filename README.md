@@ -48,6 +48,7 @@ Website-Scraper/
 ├── scraper/
 │   ├── index.js        # CLI batch runner — reads domains, writes results.csv
 │   ├── server.js       # HTTP API server — POST /scan for single domain
+│   ├── rateLimit.js    # Scans per minute for each visitor
 │   ├── static.js       # Serves the built UI
 │   ├── scraper.js      # Core: fetch, extract buckets, run detection
 │   ├── signatures.js   # ~120 technology fingerprints
@@ -113,6 +114,16 @@ npm run start:api
 ```
 
 The API refuses domains that resolve to private or internal addresses (localhost, `10.x`, `192.168.x`, cloud metadata `169.254.169.254`, …), so it can't be used to probe the network it runs on. The CLI has no such restriction.
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `3001` | Port to listen on |
+| `REQUEST_TIMEOUT_MS` | `15000` | Per-domain timeout in ms |
+| `MAX_CONCURRENT_SCANS` | `32` | Scans running at once, for all visitors; more get a 503 |
+| `RATE_LIMIT_PER_MINUTE` | `0` (off) | Scans per minute for each visitor; more get a 429. Set it on a public server |
+| `TRUST_PROXY` | off | Set to `1` behind a reverse proxy, to tell visitors apart by `X-Forwarded-For` |
+
+The UI waits and retries on its own when it reaches a limit.
 
 **POST /scan**
 

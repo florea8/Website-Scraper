@@ -7,6 +7,38 @@ import "./App.css";
 const API_BASE = import.meta.env.VITE_SCRAPER_API_URL || (import.meta.env.DEV ? "http://localhost:3001" : "");
 const CONCURRENCY = 8;
 
+function wait(seconds, signal) {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, seconds * 1000);
+    signal.addEventListener("abort", done);
+  });
+}
+
+async function requestScan(domain, signal) {
+  const start = Date.now();
+  const response = await fetch(`${API_BASE}/scan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ domain }),
+    signal,
+  });
+  // over the server's limits: not a failed scan, just one to repeat later
+  const retryAfter = Number(response.headers.get("Retry-After"));
+  if ([429, 503].includes(response.status) && retryAfter > 0) {
+    await wait(retryAfter, signal);
+    return requestScan(domain, signal);
+  }
+  // error replies have no technologies, and the ones sent by a proxy may not even be JSON
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) throw new Error(payload?.error || `Server error (HTTP ${response.status})`);
+  return { ...payload, domain, durationMs: Date.now() - start };
+}
+
 // aborting `signal` cancels the running requests and leaves the remaining domains without a result
 async function scanWithConcurrency(domains, concurrency, signal, onResult) {
   let index = 0;
@@ -17,16 +49,7 @@ async function scanWithConcurrency(domains, concurrency, signal, onResult) {
       const domain = domains[current];
       const start = Date.now();
       try {
-        const response = await fetch(`${API_BASE}/scan`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ domain }),
-          signal,
-        });
-        // error replies have no technologies, and the ones sent by a proxy may not even be JSON
-        const payload = await response.json().catch(() => null);
-        if (!response.ok || !payload) throw new Error(payload?.error || `Server error (HTTP ${response.status})`);
-        onResult(current, { ...payload, domain, durationMs: Date.now() - start });
+        onResult(current, await requestScan(domain, signal));
       } catch (err) {
         if (signal.aborted) return;
         onResult(current, {
