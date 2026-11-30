@@ -2,7 +2,7 @@
   "name": "website-scraper",
   "private": true,
   "scripts": {
-    "setup": "npm install --prefix client",
+    "setup": "npm ci --prefix client",
     "start": "npm run build --prefix client && npm run start:api --prefix scraper"
   }
 }

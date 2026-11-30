@@ -75,7 +75,7 @@ Website-Scraper/
 
 ### Quick start
 
-Needs Node.js 22.12 or newer.
+Needs Node.js 22.13 or newer.
 
 ```bash
 npm run setup   # once, installs the UI dependencies
@@ -153,7 +153,7 @@ Needs the API server running as well. The page reloads as you edit the code.
 
 ```bash
 cd client
-npm install
+npm ci
 npm run dev
 # → http://localhost:5173
 ```
