@@ -15,6 +15,11 @@ before(async () => {
       res.end('<html><script src="/wp-content/challenge.js"></script></html>');
       return;
     }
+    if (req.url === "/bad-redirect") {
+      res.writeHead(302, { Location: "http://[bad" });
+      res.end();
+      return;
+    }
     res.writeHead(200, { "Content-Type": "text/html", Server: "nginx" });
     res.end("<html><body>local</body></html>");
   });
@@ -55,6 +60,11 @@ test("error pages report the HTTP status plus header and cookie detections (and 
   assert.equal(result.error, "HTTP 403");
   const names = result.technologies.map((t) => t.name);
   assert.deepEqual(names.sort(), ["Laravel", "Nginx", "PHP"]);
+});
+
+test("a redirect to an invalid address fails the scan instead of crashing the process", async () => {
+  const result = await scrapeDomain(`127.0.0.1:${port}/bad-redirect`);
+  assert.equal(result.error, 'Invalid redirect to "http://[bad"');
 });
 
 test("the timeout covers the whole domain, not each protocol attempt", async () => {

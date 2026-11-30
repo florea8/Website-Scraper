@@ -64,6 +64,11 @@ function fetchUrl(url, signal, publicOnly, maxRedirects = 5) {
         // follow redirects (Location may be absolute, relative or protocol-relative)
         if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && maxRedirects > 0) {
           res.resume();
+          // this runs outside the promise executor, where an uncaught throw would end the whole process
+          if (!URL.canParse(res.headers.location, url)) {
+            reject(new Error(`Invalid redirect to "${truncate(res.headers.location, 120)}"`));
+            return;
+          }
           resolve(fetchUrl(new URL(res.headers.location, url).href, signal, publicOnly, maxRedirects - 1));
           return;
         }
